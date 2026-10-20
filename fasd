@@ -27,35 +27,24 @@
 # TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 # SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+# walks up the path string rather than with cd: when fasd is a zsh function, every
+# cd runs the user's chpwd hooks
 get_vcs() {
-  local begin_path="$1"
-
-  if ! cd -- "$begin_path" >/dev/null 2>&1; then
-    printf '%s\n' "$begin_path"
-    return 1
-  fi
-
-  local prev_dir=""
+  local dir="$1"
   while true; do
-    if [ -e .git ] || [ -d .hg ]; then
-      printf '%s\n' "$PWD"
-      return 0
+    if [ -e "$dir/.git" ] || [ -d "$dir/.hg" ]; then
+      printf '%s\n' "${dir:-/}"
+      return
     fi
-
-    prev_dir="$PWD"
-    # Break the loop if permissions prevent moving up the directory tree
-    if ! cd .. >/dev/null 2>&1; then
-      break
-    fi
-
-    # Break the loop if the directory did not actually change
-    if [ "$PWD" = "$prev_dir" ]; then
-      break
-    fi
+    # stop once there is no parent left to strip
+    case "$dir" in
+      */*) dir="${dir%/*}";;
+      *) break;;
+    esac
   done
 
   # Fallback if no VCS directory is found
-  printf '%s\n' "$begin_path"
+  printf '%s\n' "$1"
 }
 
 _fasd_ensure_data_file() {
